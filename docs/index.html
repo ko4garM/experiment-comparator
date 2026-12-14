@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Experiment Comparator API</title>
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.32.0/swagger-ui.css"
+    >
+
+    <style>
+        body {
+            margin: 0;
+            background-color: #fafafa;
+        }
+
+        .swagger-ui .topbar {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="swagger-ui"></div>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.32.0/swagger-ui-bundle.js">
+    </script>
+
+    <script>
+        window.onload = function () {
+            const isLocal =
+                location.hostname === "localhost" ||
+                location.hostname === "127.0.0.1";
+
+            window.ui = SwaggerUIBundle({
+                url: "./openapi.yaml",
+                dom_id: "#swagger-ui",
+                deepLinking: true,
+                docExpansion: "list",
+                displayRequestDuration: true,
+                validatorUrl: null,
+
+                supportedSubmitMethods: isLocal
+                    ? ["get", "post"]
+                    : [],
+
+                presets: [
+                    SwaggerUIBundle.presets.apis
+                ],
+
+                layout: "BaseLayout"
+            });
+        };
+    </script>
+
+</body>
+</html>

@@ -10,6 +10,8 @@ import (
 func main() {
 	router := handler.NewRouter()
 
+	router.Static("/docs", "./docs")
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"

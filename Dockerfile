@@ -1,3 +1,4 @@
+# Stage 1: Build the application
 FROM golang:1.26-alpine AS builder
 
 WORKDIR /src
@@ -16,11 +17,14 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     ./cmd/server
 
 
+# Stage 2: Runtime environment
 FROM alpine:3.23 AS runtime
 
 WORKDIR /app
 
 COPY --from=builder /out/experiment-comparator /app/experiment-comparator
+
+COPY docs/ ./docs/
 
 ENV GIN_MODE=release \
     PORT=8080

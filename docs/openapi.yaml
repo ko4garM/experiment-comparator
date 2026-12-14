@@ -1,0 +1,501 @@
+openapi: 3.0.3
+
+info:
+  title: Experiment Comparator API
+  version: 1.0.0
+  description: |
+    REST API for statistical analysis and comparison
+    of experimental results.
+
+    The application calculates descriptive statistics,
+    compares two experiments and determines the winner
+    according to the selected criterion.
+
+    The application is stateless and does not store data.
+
+    The maximum request body size is 1 MiB.
+
+    Unknown endpoints return HTTP 404.
+    Unsupported HTTP methods return HTTP 405.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: Health
+    description: Application health check
+
+  - name: Statistics
+    description: Descriptive statistical analysis
+
+  - name: Comparison
+    description: Comparison of experimental results
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check application health
+      operationId: getHealth
+
+      responses:
+        '200':
+          description: Application is running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/statistics:
+    post:
+      tags:
+        - Statistics
+      summary: Calculate experiment statistics
+      operationId: calculateStatistics
+      description: |
+        Calculates descriptive statistics for a single
+        experiment.
+
+        Population variance is calculated by dividing
+        the sum of squared deviations by the number
+        of measurements.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Experiment'
+
+            example:
+              name: Algorithm A
+              values: [10, 20, 30, 40, 50]
+
+      responses:
+        '200':
+          description: Statistics calculated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsResponse'
+
+              example:
+                name: Algorithm A
+                statistics:
+                  count: 5
+                  mean: 30
+                  median: 30
+                  min: 10
+                  max: 50
+                  range: 40
+                  variance: 200
+                  std_dev: 14.142135623730951
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+
+        '422':
+          $ref: '#/components/responses/NumericOverflow'
+
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/v1/compare:
+    post:
+      tags:
+        - Comparison
+      summary: Compare two experiments
+      operationId: compareExperiments
+      description: |
+        Calculates statistics for two experiments,
+        compares their results and determines the winner.
+
+        The winner is determined by comparing mean values.
+
+        The relative change is calculated as:
+        ((meanB - meanA) / meanA) * 100.
+
+        If meanA is zero, relative_change is null.
+
+        Experiments may contain different numbers
+        of measurements.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompareRequest'
+
+            example:
+              experiment_a:
+                name: Algorithm A
+                values: [100, 110, 120]
+
+              experiment_b:
+                name: Algorithm B
+                values: [80, 90, 100]
+
+              criterion: lower_is_better
+
+      responses:
+        '200':
+          description: Experiments compared successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompareResponse'
+
+              example:
+                experiment_a:
+                  name: Algorithm A
+                  statistics:
+                    count: 3
+                    mean: 110
+                    median: 110
+                    min: 100
+                    max: 120
+                    range: 20
+                    variance: 66.66666666666667
+                    std_dev: 8.16496580927726
+
+                experiment_b:
+                  name: Algorithm B
+                  statistics:
+                    count: 3
+                    mean: 90
+                    median: 90
+                    min: 80
+                    max: 100
+                    range: 20
+                    variance: 66.66666666666667
+                    std_dev: 8.16496580927726
+
+                comparison:
+                  criterion: lower_is_better
+                  mean_difference: -20
+                  absolute_difference: 20
+                  relative_change: -18.181818181818183
+                  median_difference: -20
+                  std_dev_difference: 0
+                  winner: experiment_b
+
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+
+        '422':
+          $ref: '#/components/responses/NumericOverflow'
+
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+          example: ok
+
+    Experiment:
+      type: object
+      required:
+        - name
+        - values
+
+      properties:
+        name:
+          type: string
+          description: |
+            Experiment name must contain from 1 to 100
+            Unicode characters after trimming whitespace.
+          minLength: 1
+          example: Algorithm A
+
+        values:
+          type: array
+          description: Experimental measurements
+          minItems: 1
+          maxItems: 10000
+
+          items:
+            type: number
+            format: double
+
+          example: [10, 20, 30, 40, 50]
+
+    Statistics:
+      type: object
+      required:
+        - count
+        - mean
+        - median
+        - min
+        - max
+        - range
+        - variance
+        - std_dev
+
+      properties:
+        count:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Number of measurements
+          example: 5
+
+        mean:
+          type: number
+          format: double
+          description: Arithmetic mean
+          example: 30
+
+        median:
+          type: number
+          format: double
+          description: Median value
+          example: 30
+
+        min:
+          type: number
+          format: double
+          description: Minimum value
+          example: 10
+
+        max:
+          type: number
+          format: double
+          description: Maximum value
+          example: 50
+
+        range:
+          type: number
+          format: double
+          minimum: 0
+          description: Difference between maximum and minimum
+          example: 40
+
+        variance:
+          type: number
+          format: double
+          minimum: 0
+          description: Population variance
+          example: 200
+
+        std_dev:
+          type: number
+          format: double
+          minimum: 0
+          description: Population standard deviation
+          example: 14.142135623730951
+
+    StatisticsResponse:
+      type: object
+      required:
+        - name
+        - statistics
+
+      properties:
+        name:
+          type: string
+          example: Algorithm A
+
+        statistics:
+          $ref: '#/components/schemas/Statistics'
+
+    Criterion:
+      type: string
+      description: Criterion used to determine the winner
+      enum:
+        - lower_is_better
+        - higher_is_better
+      example: lower_is_better
+
+    Winner:
+      type: string
+      description: Winner determined by comparing mean values
+      enum:
+        - experiment_a
+        - experiment_b
+        - tie
+      example: experiment_b
+
+    CompareRequest:
+      type: object
+      required:
+        - experiment_a
+        - experiment_b
+        - criterion
+
+      properties:
+        experiment_a:
+          $ref: '#/components/schemas/Experiment'
+
+        experiment_b:
+          $ref: '#/components/schemas/Experiment'
+
+        criterion:
+          $ref: '#/components/schemas/Criterion'
+
+    Comparison:
+      type: object
+      required:
+        - criterion
+        - mean_difference
+        - absolute_difference
+        - relative_change
+        - median_difference
+        - std_dev_difference
+        - winner
+
+      properties:
+        criterion:
+          $ref: '#/components/schemas/Criterion'
+
+        mean_difference:
+          type: number
+          format: double
+          description: Mean of experiment B minus mean of experiment A
+          example: -20
+
+        absolute_difference:
+          type: number
+          format: double
+          minimum: 0
+          description: Absolute difference between mean values
+          example: 20
+
+        relative_change:
+          type: number
+          format: double
+          nullable: true
+          description: |
+            Relative change in percent compared to experiment A.
+            Null when the mean of experiment A is zero.
+          example: -18.181818181818183
+
+        median_difference:
+          type: number
+          format: double
+          description: Median B minus median A
+          example: -20
+
+        std_dev_difference:
+          type: number
+          format: double
+          description: Standard deviation B minus standard deviation A
+          example: 0
+
+        winner:
+          $ref: '#/components/schemas/Winner'
+
+    CompareResponse:
+      type: object
+      required:
+        - experiment_a
+        - experiment_b
+        - comparison
+
+      properties:
+        experiment_a:
+          $ref: '#/components/schemas/StatisticsResponse'
+
+        experiment_b:
+          $ref: '#/components/schemas/StatisticsResponse'
+
+        comparison:
+          $ref: '#/components/schemas/Comparison'
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+
+      properties:
+        error:
+          type: string
+          description: Application error code
+          example: validation_error
+
+        message:
+          type: string
+          description: Human-readable error message
+          example: experiment must contain from 1 to 10000 values
+
+  responses:
+    BadRequest:
+      description: Invalid JSON or input data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+          examples:
+            validationError:
+              summary: Invalid experiment data
+              value:
+                error: validation_error
+                message: experiment must contain from 1 to 10000 values
+
+            invalidJSON:
+              summary: Invalid JSON
+              value:
+                error: invalid_json
+                message: request body contains invalid JSON or field types
+
+            invalidRequest:
+              summary: Failed to read request
+              value:
+                error: invalid_request
+                message: failed to read request body
+
+    RequestTooLarge:
+      description: Request body exceeds 1 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+          example:
+            error: request_too_large
+            message: request body must not exceed 1 MiB
+
+    NumericOverflow:
+      description: Numeric calculation overflow
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+          example:
+            error: numeric_overflow
+            message: calculation result exceeds float64 range
+
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+          example:
+            error: internal_error
+            message: internal server error
