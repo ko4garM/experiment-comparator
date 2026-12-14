@@ -2,20 +2,13 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 
-	"github.com/gin-gonic/gin"
+	"github.com/ko4garM/experiment-comparator/internal/handler"
 )
 
 func main() {
-	router := gin.Default()
-
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status": "ok",
-		})
-	})
+	router := handler.NewRouter()
 
 	port := os.Getenv("PORT")
 	if port == "" {
