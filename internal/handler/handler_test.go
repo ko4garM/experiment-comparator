@@ -424,3 +424,176 @@ func assertNumber(t *testing.T, got, want float64) {
 		t.Errorf("value = %v, want %v", got, want)
 	}
 }
+
+func TestCORSAllowedOrigins(t *testing.T) {
+	router := newTestRouter()
+
+	origins := []string{
+		"https://ko4garm.github.io",
+		"http://localhost:5173",
+		"http://127.0.0.1:5173",
+		"http://localhost:4173",
+		"http://127.0.0.1:4173",
+	}
+
+	for _, origin := range origins {
+		t.Run(origin, func(t *testing.T) {
+			request := httptest.NewRequest(
+				http.MethodGet,
+				"/health",
+				nil,
+			)
+
+			request.Header.Set("Origin", origin)
+
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != http.StatusOK {
+				t.Fatalf("unexpected status: %d", response.Code)
+			}
+
+			got := response.Header().Get(
+				"Access-Control-Allow-Origin",
+			)
+
+			if got != origin {
+				t.Errorf("origin = %q, want %q", got, origin)
+			}
+		})
+	}
+}
+func TestCORSPreflight(t *testing.T) {
+	router := newTestRouter()
+
+	request := httptest.NewRequest(
+		http.MethodOptions,
+		"/api/v1/compare",
+		nil,
+	)
+
+	request.Header.Set(
+		"Origin",
+		"https://ko4garm.github.io",
+	)
+
+	request.Header.Set(
+		"Access-Control-Request-Method",
+		"POST",
+	)
+
+	request.Header.Set(
+		"Access-Control-Request-Headers",
+		"Content-Type",
+	)
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("unexpected status: %d", response.Code)
+	}
+
+	headers := response.Header()
+
+	if headers.Get("Access-Control-Allow-Origin") !=
+		"https://ko4garm.github.io" {
+		t.Error("unexpected allowed origin")
+	}
+
+	if !strings.Contains(
+		headers.Get("Access-Control-Allow-Methods"),
+		"POST",
+	) {
+		t.Error("POST method must be allowed")
+	}
+
+	if !strings.Contains(
+		strings.ToLower(
+			headers.Get("Access-Control-Allow-Headers"),
+		),
+		"content-type",
+	) {
+		t.Error("Content-Type header must be allowed")
+	}
+
+	if headers.Get("Access-Control-Allow-Private-Network") != "true" {
+		t.Error("private network header must be enabled")
+	}
+}
+
+func TestCORSForbiddenOrigin(t *testing.T) {
+	router := newTestRouter()
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"http://localhost:8080/health",
+		nil,
+	)
+
+	request.Header.Set(
+		"Origin",
+		"https://example.com",
+	)
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusForbidden {
+		t.Errorf("unexpected status: %d", response.Code)
+	}
+
+	if response.Header().Get(
+		"Access-Control-Allow-Origin",
+	) != "" {
+		t.Error("forbidden origin must not be allowed")
+	}
+}
+
+func TestCORSPostRequest(t *testing.T) {
+	router := newTestRouter()
+
+	body := `{
+		"name": "Experiment A",
+		"values": [10, 20, 30]
+	}`
+
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/statistics",
+		strings.NewReader(body),
+	)
+
+	request.Header.Set(
+		"Origin",
+		"https://ko4garm.github.io",
+	)
+
+	request.Header.Set(
+		"Content-Type",
+		"application/json",
+	)
+
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", response.Code)
+	}
+
+	if response.Header().Get("Access-Control-Allow-Origin") !=
+		"https://ko4garm.github.io" {
+		t.Error("missing CORS header")
+	}
+
+	var result model.StatisticsResponse
+
+	if err := json.Unmarshal(
+		response.Body.Bytes(),
+		&result,
+	); err != nil {
+		t.Fatalf("invalid response JSON: %v", err)
+	}
+
+	assertNumber(t, result.Statistics.Mean, 20)
+}

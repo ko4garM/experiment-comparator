@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
 	"github.com/ko4garM/experiment-comparator/internal/model"
@@ -28,7 +29,29 @@ type compareInput struct {
 func NewRouter() *gin.Engine {
 	router := gin.Default()
 
+	router.SetTrustedProxies(nil)
+
 	router.HandleMethodNotAllowed = true
+
+	router.Use(cors.New(cors.Config{
+		AllowOrigins: []string{
+			"https://ko4garm.github.io",
+			"http://localhost:5173",
+			"http://127.0.0.1:5173",
+			"http://localhost:4173",
+			"http://127.0.0.1:4173",
+		},
+		AllowMethods: []string{
+			"GET",
+			"POST",
+			"OPTIONS",
+		},
+		AllowHeaders: []string{
+			"Content-Type",
+		},
+		AllowCredentials:    false,
+		AllowPrivateNetwork: true,
+	}))
 
 	router.GET("/health", healthHandler)
 
